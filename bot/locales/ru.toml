@@ -69,6 +69,7 @@ weather_info = "🌤 Погода ({city}): {temperature:+.1f}°C, ветер {w
 weather_unavailable = "🌤 Погода: данные временно недоступны"
 currency_info = "💵 Курс {code} (НБРБ): {rate:.4f} BYN"
 currency_unavailable = "💵 Курс USD (НБРБ): данные временно недоступны"
+stale_suffix = " - обновлено {hours} ч назад."
 rest_api_showcase = "💪 Да, бот умеет вызывать REST API"
 
 duration_hours_minutes = "{hours} ч. {minutes} мин"

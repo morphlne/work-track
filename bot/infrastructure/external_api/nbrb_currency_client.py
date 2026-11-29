@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from typing import Optional
 
 import aiohttp
@@ -18,55 +19,62 @@ class NbrbCurrencyClient:
         self,
         session: aiohttp.ClientSession,
         cache_storage: CacheStorage,
-        cache_ttl_seconds: int,
+        cache_ttl_seconds: int = 7200,
     ) -> None:
         self._session = session
         self._cache_storage = cache_storage
         self._cache_ttl_seconds = cache_ttl_seconds
 
     async def get_usd_rate(self) -> Optional[CurrencyRate]:
-        cached_raw = await self._cache_storage.get(self.CACHE_KEY)
-        if cached_raw:
-            return self._deserialize(cached_raw)
+        now_ts = int(time.time())
+        cached_entry = await self._cache_storage.get_entry(self.CACHE_KEY)
+
+        if cached_entry is not None:
+            cached_payload, expires_at = cached_entry
+            if expires_at > now_ts:
+                data = json.loads(cached_payload)
+                return CurrencyRate(
+                    code=data["code"],
+                    rate_byn=float(data["rate_byn"]),
+                    scale=int(data["scale"]),
+                )
 
         try:
             async with self._session.get(
                 self.API_URL,
-                timeout=aiohttp.ClientTimeout(total=10),
+                timeout=aiohttp.ClientTimeout(total=8),
             ) as response:
                 response.raise_for_status()
-                data = await response.json()
-        except Exception as error:
-            logger.warning("Failed to fetch NBRB currency rate: %s", error)
+                raw = await response.json()
+
+            rate = CurrencyRate(
+                code=str(raw["Cur_Abbreviation"]),
+                rate_byn=round(float(raw["Cur_OfficialRate"]), 4),
+                scale=int(raw["Cur_Scale"]),
+            )
+            await self._cache_storage.set(
+                key=self.CACHE_KEY,
+                payload=json.dumps(
+                    {
+                        "code": rate.code,
+                        "rate_byn": rate.rate_byn,
+                        "scale": rate.scale,
+                    }
+                ),
+                ttl_seconds=self._cache_ttl_seconds,
+            )
+            return rate
+        except Exception as exc:
+            logger.warning("Failed to fetch NBRB currency rate: %s", exc)
+            if cached_entry is not None:
+                cached_payload, expires_at = cached_entry
+                data = json.loads(cached_payload)
+                saved_at = expires_at - self._cache_ttl_seconds
+                stale_hours = max(1, (now_ts - saved_at) // 3600)
+                return CurrencyRate(
+                    code=data["code"],
+                    rate_byn=float(data["rate_byn"]),
+                    scale=int(data["scale"]),
+                    stale_hours=stale_hours,
+                )
             return None
-
-        rate = CurrencyRate(
-            code=str(data.get("Cur_Abbreviation", "USD")),
-            rate_byn=float(data["Cur_OfficialRate"]),
-            scale=int(data.get("Cur_Scale", 1)),
-        )
-        await self._cache_storage.set(
-            self.CACHE_KEY,
-            self._serialize(rate),
-            self._cache_ttl_seconds,
-        )
-        return rate
-
-    @staticmethod
-    def _serialize(rate: CurrencyRate) -> str:
-        return json.dumps(
-            {
-                "code": rate.code,
-                "rate_byn": rate.rate_byn,
-                "scale": rate.scale,
-            }
-        )
-
-    @staticmethod
-    def _deserialize(raw: str) -> CurrencyRate:
-        parsed = json.loads(raw)
-        return CurrencyRate(
-            code=parsed["code"],
-            rate_byn=float(parsed["rate_byn"]),
-            scale=int(parsed["scale"]),
-        )

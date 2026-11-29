@@ -21,8 +21,7 @@ class SQLiteCacheStorage:
             )
             await db.commit()
 
-    async def get(self, key: str) -> Optional[str]:
-        now_ts = int(time.time())
+    async def get_entry(self, key: str) -> Optional[tuple[str, int]]:
         async with self._connection_manager.connect() as db:
             cursor = await db.execute(
                 "SELECT payload, expires_at FROM cache WHERE cache_key = ?",
@@ -31,16 +30,19 @@ class SQLiteCacheStorage:
             row = await cursor.fetchone()
             if not row:
                 return None
-
             payload, expires_at = row
-            if expires_at <= now_ts:
-                await db.execute("DELETE FROM cache WHERE cache_key = ?", (key,))
-                await db.commit()
-                return None
+            return payload, int(expires_at)
 
-            return payload
+    async def get(self, key: str) -> Optional[str]:
+        entry = await self.get_entry(key)
+        if entry is None:
+            return None
+        payload, expires_at = entry
+        if expires_at <= int(time.time()):
+            return None
+        return payload
 
-    async def set(self, key: str, value: str, ttl_seconds: int) -> None:
+    async def set(self, key: str, payload: str, ttl_seconds: int) -> None:
         expires_at = int(time.time()) + ttl_seconds
         async with self._connection_manager.connect() as db:
             await db.execute(
@@ -51,6 +53,6 @@ class SQLiteCacheStorage:
                     payload = excluded.payload,
                     expires_at = excluded.expires_at
                 """,
-                (key, value, expires_at),
+                (key, payload, expires_at),
             )
             await db.commit()

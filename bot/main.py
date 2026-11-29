@@ -5,6 +5,7 @@ from pathlib import Path
 import aiohttp
 from aiogram import Bot, Dispatcher
 
+from bot.application.daily_info_service import DailyInfoService
 from bot.application.email_delivery_service import EmailDeliveryService
 from bot.application.task_tracker_service import TaskTrackerService
 from bot.config.settings import load_settings
@@ -53,7 +54,7 @@ async def run_bot() -> None:
         currency_client = NbrbCurrencyClient(
             session=http_session,
             cache_storage=cache_storage,
-            cache_ttl_seconds=settings.api_cache_ttl_seconds,
+            cache_ttl_seconds=settings.cache_ttl_seconds,
         )
         weather_client = OpenMeteoClient(
             session=http_session,
@@ -61,7 +62,7 @@ async def run_bot() -> None:
             latitude=settings.default_latitude,
             longitude=settings.default_longitude,
             city_name=settings.default_city_name,
-            cache_ttl_seconds=settings.api_cache_ttl_seconds,
+            cache_ttl_seconds=settings.cache_ttl_seconds,
         )
         if settings.email_provider.strip().lower() == "gas":
             email_dispatcher = GoogleAppsScriptEmailDispatcher(
@@ -84,12 +85,16 @@ async def run_bot() -> None:
             config=settings.email_retry,
         )
 
+        daily_info_service = DailyInfoService(
+            currency_provider=currency_client,
+            weather_provider=weather_client,
+            translator=translator,
+        )
+
         tracker_service = TaskTrackerService(
             task_repository=task_repository,
             user_repository=user_repository,
             lead_repository=lead_repository,
-            currency_provider=currency_client,
-            weather_provider=weather_client,
             email_delivery_service=email_delivery_service,
             lead_recipient_email=settings.lead_recipient_email,
             translator=translator,
@@ -97,7 +102,7 @@ async def run_bot() -> None:
 
         bot = Bot(token=settings.bot_token)
         dispatcher = Dispatcher()
-        dispatcher.include_router(build_tracker_router(tracker_service, translator))
+        dispatcher.include_router(build_tracker_router(tracker_service, daily_info_service, translator))
 
         async with HealthcheckServer(port=settings.healthcheck_port), email_delivery_service:
             await dispatcher.start_polling(bot)

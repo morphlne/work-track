@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     bot_token: str
     database_path: str = "data/worktrack.db"
     email_retry: EmailRetryConfig = Field(default_factory=EmailRetryConfig)
-    api_cache_ttl_seconds: int = 43200
+    cache_ttl_seconds: int = 7200
     default_latitude: float = 53.9006
     default_longitude: float = 27.5590
     default_city_name: str = "Минск"

@@ -4,11 +4,9 @@ from typing import Optional
 from bot.application.email_delivery_service import EmailDeliveryService
 from bot.domain.entities import DailyBriefing, LeadRequest, TaskEntry
 from bot.domain.interfaces import (
-    CurrencyProvider,
     LeadRepository,
     TaskRepository,
     UserRepository,
-    WeatherProvider,
 )
 from bot.localization.translator import Translator
 
@@ -19,8 +17,6 @@ class TaskTrackerService:
         task_repository: TaskRepository,
         user_repository: UserRepository,
         lead_repository: LeadRepository,
-        currency_provider: CurrencyProvider,
-        weather_provider: WeatherProvider,
         email_delivery_service: EmailDeliveryService,
         lead_recipient_email: str,
         translator: Translator,
@@ -28,8 +24,6 @@ class TaskTrackerService:
         self._task_repository = task_repository
         self._user_repository = user_repository
         self._lead_repository = lead_repository
-        self._currency_provider = currency_provider
-        self._weather_provider = weather_provider
         self._email_delivery_service = email_delivery_service
         self._lead_recipient_email = lead_recipient_email.strip()
         self._translator = translator
@@ -70,38 +64,6 @@ class TaskTrackerService:
         tasks = await self._task_repository.get_tasks_for_date(tg_user_id, today)
         sorted_tasks = sorted(tasks, key=lambda t: t.updated_at, reverse=True)
         return sorted_tasks[:limit]
-
-    async def build_market_weather_info(self) -> str:
-        weather = await self._weather_provider.get_current_weather()
-        currency_rate = await self._currency_provider.get_usd_rate()
-
-        lines: list[str] = []
-
-        if weather:
-            lines.append(
-                self._translator.get(
-                    "reports.weather_info",
-                    city=weather.city,
-                    temperature=weather.temperature_c,
-                    wind_speed=weather.wind_speed_kmh,
-                )
-            )
-        else:
-            lines.append(self._translator.get("reports.weather_unavailable"))
-
-        if currency_rate:
-            lines.append(
-                self._translator.get(
-                    "reports.currency_info",
-                    code=currency_rate.code,
-                    rate=currency_rate.rate_byn,
-                )
-            )
-        else:
-            lines.append(self._translator.get("reports.currency_unavailable"))
-
-        lines.append(self._translator.get("reports.rest_api_showcase"))
-        return "\n".join(lines)
 
     async def get_saved_email(self, tg_user_id: int) -> Optional[str]:
         return await self._user_repository.get_email(tg_user_id)

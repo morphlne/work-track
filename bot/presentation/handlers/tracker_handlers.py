@@ -6,6 +6,7 @@ from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
+from bot.application.daily_info_service import DailyInfoService
 from bot.application.task_tracker_service import TaskTrackerService
 from bot.localization.translator import Translator
 from bot.presentation.keyboards.main_menu import (
@@ -27,6 +28,7 @@ EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 def build_tracker_router(
     tracker_service: TaskTrackerService,
+    daily_info_service: DailyInfoService,
     translator: Translator,
 ) -> Router:
     router = Router()
@@ -167,7 +169,7 @@ def build_tracker_router(
     @router.message(F.text == translator.get("buttons.weather_currency"))
     async def handle_weather_and_currency(message: Message, state: FSMContext) -> None:
         await state.clear()
-        info_text = await tracker_service.build_market_weather_info()
+        info_text = await daily_info_service.build_info_text()
         await message.answer(
             info_text,
             reply_markup=build_main_menu_keyboard(translator),

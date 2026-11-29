@@ -1,3 +1,4 @@
+from typing import Optional
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -17,6 +18,7 @@ class CurrencyRate:
     code: str
     rate_byn: float
     scale: int
+    stale_hours: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,7 @@ class WeatherSnapshot:
     city: str
     temperature_c: float
     wind_speed_kmh: float
+    stale_hours: Optional[int] = None
 
 
 @dataclass(frozen=True)
