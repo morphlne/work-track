@@ -61,13 +61,46 @@ def build_task_title_keyboard(
     translator: Translator,
     recent_titles: list[str],
 ) -> ReplyKeyboardMarkup:
-    buttons = [KeyboardButton(text=title) for title in recent_titles[:7]]
-    buttons.append(KeyboardButton(text=translator.get("buttons.cancel")))
+    cancel_btn = KeyboardButton(text=translator.get("buttons.cancel"))
+    titles = recent_titles[:7]
+    count = len(titles)
 
-    rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
+    if count == 0:
+        rows = [[cancel_btn]]
+    elif count <= 3:
+        rows = [[KeyboardButton(text=title)] for title in titles]
+        rows.append([cancel_btn])
+    elif count == 4:
+        rows = [
+            [KeyboardButton(text=titles[0])],
+            [KeyboardButton(text=titles[1])],
+            [KeyboardButton(text=titles[2]), KeyboardButton(text=titles[3])],
+            [cancel_btn],
+        ]
+    elif count == 5:
+        rows = [
+            [KeyboardButton(text=titles[0])],
+            [KeyboardButton(text=titles[1])],
+            [KeyboardButton(text=titles[2]), KeyboardButton(text=titles[3])],
+            [KeyboardButton(text=titles[4]), cancel_btn],
+        ]
+    elif count == 6:
+        rows = [
+            [KeyboardButton(text=titles[0])],
+            [KeyboardButton(text=titles[1]), KeyboardButton(text=titles[2])],
+            [KeyboardButton(text=titles[3]), KeyboardButton(text=titles[4])],
+            [KeyboardButton(text=titles[5]), cancel_btn],
+        ]
+    else:
+        rows = [
+            [KeyboardButton(text=titles[0]), KeyboardButton(text=titles[1])],
+            [KeyboardButton(text=titles[2]), KeyboardButton(text=titles[3])],
+            [KeyboardButton(text=titles[4]), KeyboardButton(text=titles[5])],
+            [KeyboardButton(text=titles[6]), cancel_btn],
+        ]
 
     return ReplyKeyboardMarkup(
         keyboard=rows,
         resize_keyboard=True,
-        input_field_placeholder=translator.get("messages.select_or_type_task_placeholder"),
+        one_time_keyboard=True,
     )
