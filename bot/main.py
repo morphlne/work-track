@@ -5,10 +5,12 @@ from pathlib import Path
 import aiohttp
 from aiogram import Bot, Dispatcher
 
+from bot.application.email_delivery_service import EmailDeliveryService
 from bot.application.task_tracker_service import TaskTrackerService
 from bot.config.settings import load_settings
 from bot.infrastructure.database.sqlite_cache_storage import SQLiteCacheStorage
 from bot.infrastructure.database.sqlite_connection import SQLiteConnectionManager
+from bot.infrastructure.database.sqlite_email_repository import SQLiteEmailRepository
 from bot.infrastructure.database.sqlite_lead_repository import SQLiteLeadRepository
 from bot.infrastructure.database.sqlite_task_repository import SQLiteTaskRepository
 from bot.infrastructure.database.sqlite_user_repository import SQLiteUserRepository
@@ -38,11 +40,13 @@ async def run_bot() -> None:
     task_repository = SQLiteTaskRepository(connection_manager)
     user_repository = SQLiteUserRepository(connection_manager)
     lead_repository = SQLiteLeadRepository(connection_manager)
+    email_repository = SQLiteEmailRepository(connection_manager)
     cache_storage = SQLiteCacheStorage(connection_manager)
 
     await task_repository.initialize()
     await user_repository.initialize()
     await lead_repository.initialize()
+    await email_repository.initialize()
     await cache_storage.initialize()
 
     async with aiohttp.ClientSession() as http_session:
@@ -74,13 +78,19 @@ async def run_bot() -> None:
                 sender_email=settings.smtp_sender_email,
             )
 
+        email_delivery_service = EmailDeliveryService(
+            email_repository=email_repository,
+            email_dispatcher=email_dispatcher,
+            config=settings.email_retry,
+        )
+
         tracker_service = TaskTrackerService(
             task_repository=task_repository,
             user_repository=user_repository,
             lead_repository=lead_repository,
             currency_provider=currency_client,
             weather_provider=weather_client,
-            email_dispatcher=email_dispatcher,
+            email_delivery_service=email_delivery_service,
             lead_recipient_email=settings.lead_recipient_email,
             translator=translator,
         )
@@ -89,7 +99,7 @@ async def run_bot() -> None:
         dispatcher = Dispatcher()
         dispatcher.include_router(build_tracker_router(tracker_service, translator))
 
-        async with HealthcheckServer(port=settings.healthcheck_port):
+        async with HealthcheckServer(port=settings.healthcheck_port), email_delivery_service:
             await dispatcher.start_polling(bot)
 
 

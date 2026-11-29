@@ -1,10 +1,10 @@
 from datetime import datetime, timezone
 from typing import Optional
 
+from bot.application.email_delivery_service import EmailDeliveryService
 from bot.domain.entities import DailyBriefing, LeadRequest, TaskEntry
 from bot.domain.interfaces import (
     CurrencyProvider,
-    EmailDispatcher,
     LeadRepository,
     TaskRepository,
     UserRepository,
@@ -21,7 +21,7 @@ class TaskTrackerService:
         lead_repository: LeadRepository,
         currency_provider: CurrencyProvider,
         weather_provider: WeatherProvider,
-        email_dispatcher: EmailDispatcher,
+        email_delivery_service: EmailDeliveryService,
         lead_recipient_email: str,
         translator: Translator,
     ) -> None:
@@ -30,7 +30,7 @@ class TaskTrackerService:
         self._lead_repository = lead_repository
         self._currency_provider = currency_provider
         self._weather_provider = weather_provider
-        self._email_dispatcher = email_dispatcher
+        self._email_delivery_service = email_delivery_service
         self._lead_recipient_email = lead_recipient_email.strip()
         self._translator = translator
 
@@ -116,7 +116,7 @@ class TaskTrackerService:
         self,
         tg_user_id: int,
         recipient_email: str,
-    ) -> DailyBriefing:
+    ) -> bool:
         briefing = await self.build_daily_briefing(tg_user_id)
         subject = self._translator.get(
             "emails.daily_report_subject",
@@ -124,12 +124,12 @@ class TaskTrackerService:
         )
         body = self.format_plain_report(briefing)
 
-        await self._email_dispatcher.send_report(
+        return await self._email_delivery_service.send(
             recipient_email=recipient_email,
             subject=subject,
             body=body,
+            tg_user_id=tg_user_id,
         )
-        return briefing
 
     async def submit_lead_request(
         self,
@@ -155,15 +155,16 @@ class TaskTrackerService:
             body = self._translator.get(
                 "emails.lead_body",
                 created_at=lead.created_at.strftime("%d.%m.%Y %H:%M"),
-                    tg_user_id=lead.tg_user_id,
+                tg_user_id=lead.tg_user_id,
                 contact=lead.contact,
                 budget=lead.budget_usd,
                 description=lead.description,
             )
-            await self._email_dispatcher.send_report(
+            await self._email_delivery_service.send(
                 recipient_email=self._lead_recipient_email,
                 subject=subject,
                 body=body,
+                tg_user_id=lead.tg_user_id,
             )
 
         return lead

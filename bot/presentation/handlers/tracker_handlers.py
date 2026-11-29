@@ -202,15 +202,13 @@ def build_tracker_router(
         await message.answer(
             translator.get("messages.sending_report", email=saved_email)
         )
-        try:
-            await tracker_service.send_daily_report_to_email(
-                tg_user_id=user_id,
-                recipient_email=saved_email,
-            )
-        except Exception:
-            logger.exception("Email delivery failed")
+        sent = await tracker_service.send_daily_report_to_email(
+            tg_user_id=user_id,
+            recipient_email=saved_email,
+        )
+        if not sent:
             await message.answer(
-                translator.get("messages.send_email_failed"),
+                f'{translator.get("messages.send_email_failed")} {translator.get("messages.email_queued")}',
                 reply_markup=build_main_menu_keyboard(translator),
             )
             return
@@ -246,15 +244,13 @@ def build_tracker_router(
         await message.answer(
             translator.get("messages.email_saved_and_sending", email=recipient_email)
         )
-        try:
-            await tracker_service.send_daily_report_to_email(
-                tg_user_id=user_id,
-                recipient_email=recipient_email,
-            )
-        except Exception:
-            logger.exception("Email delivery failed")
+        sent = await tracker_service.send_daily_report_to_email(
+            tg_user_id=user_id,
+            recipient_email=recipient_email,
+        )
+        if not sent:
             await message.answer(
-                translator.get("messages.email_saved_but_send_failed"),
+                f'{translator.get("messages.email_saved_but_send_failed")} {translator.get("messages.email_queued")}',
                 reply_markup=build_main_menu_keyboard(translator),
             )
             return
@@ -286,6 +282,30 @@ def build_tracker_router(
             reply_markup=build_cancel_keyboard(translator),
         )
 
+    async def _finalize_lead_request(
+        message: Message,
+        state: FSMContext,
+        description: str,
+        budget_usd: str,
+        contact: str,
+    ) -> None:
+        await tracker_service.submit_lead_request(
+            tg_user_id=message.from_user.id,
+            description=description,
+            budget_usd=budget_usd,
+            contact=contact,
+        )
+
+        await state.clear()
+        await message.answer(
+            translator.get(
+                "messages.lead_accepted",
+                budget=budget_usd,
+                contact=contact,
+            ),
+            reply_markup=build_main_menu_keyboard(translator),
+        )
+
     @router.message(LeadRequestState.waiting_for_budget)
     async def handle_lead_budget(message: Message, state: FSMContext) -> None:
         budget_usd = (message.text or "").strip()
@@ -304,36 +324,16 @@ def build_tracker_router(
         user = message.from_user
         tg_username = f"@{user.username}" if user and user.username else ""
         saved_email = await tracker_service.get_saved_email(user.id)
-
         contact_parts = [part for part in (tg_username, saved_email) if part]
 
         if contact_parts:
             data = await state.get_data()
-            auto_contact = ", ".join(contact_parts)
-            try:
-                await tracker_service.submit_lead_request(
-                    tg_user_id=user.id,
-                    description=data["lead_description"],
-                    budget_usd=budget_usd,
-                    contact=auto_contact,
-                )
-            except Exception:
-                logger.exception("Email delivery failed")
-                await state.clear()
-                await message.answer(
-                    translator.get("messages.lead_saved_email_failed"),
-                    reply_markup=build_main_menu_keyboard(translator),
-                )
-                return
-
-            await state.clear()
-            await message.answer(
-                translator.get(
-                    "messages.lead_accepted",
-                    budget=budget_usd,
-                    contact=auto_contact,
-                ),
-                reply_markup=build_main_menu_keyboard(translator),
+            await _finalize_lead_request(
+                message=message,
+                state=state,
+                description=data["lead_description"],
+                budget_usd=budget_usd,
+                contact=", ".join(contact_parts),
             )
             return
 
@@ -351,32 +351,13 @@ def build_tracker_router(
             await message.answer(translator.get("messages.empty_lead_contact"))
             return
 
-        user = message.from_user
         data = await state.get_data()
-        try:
-            await tracker_service.submit_lead_request(
-                tg_user_id=user.id,
-                description=data["lead_description"],
-                budget_usd=data["lead_budget"],
-                contact=contact,
-            )
-        except Exception:
-            logger.exception("Email delivery failed")
-            await state.clear()
-            await message.answer(
-                translator.get("messages.lead_saved_email_failed"),
-                reply_markup=build_main_menu_keyboard(translator),
-            )
-            return
-
-        await state.clear()
-        await message.answer(
-            translator.get(
-                "messages.lead_accepted",
-                budget=data["lead_budget"],
-                contact=contact,
-            ),
-            reply_markup=build_main_menu_keyboard(translator),
+        await _finalize_lead_request(
+            message=message,
+            state=state,
+            description=data["lead_description"],
+            budget_usd=data["lead_budget"],
+            contact=contact,
         )
 
     return router

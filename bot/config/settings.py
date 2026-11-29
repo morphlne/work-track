@@ -2,9 +2,26 @@ from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+class EmailRetryConfig(BaseSettings):
+    enabled: bool = True
+    poll_interval_seconds: int = 300
+    per_email_delay_seconds: int = 5
+    pause_after_failures_seconds: int = 1800
+    max_failures_before_pause: int = 3
+    max_age_hours: int = 48
+
+    model_config = SettingsConfigDict(
+        env_prefix="EMAIL_RETRY_WORKER_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+
 class Settings(BaseSettings):
     bot_token: str
     database_path: str = "data/worktrack.db"
+    email_retry: EmailRetryConfig = Field(default_factory=EmailRetryConfig)
     api_cache_ttl_seconds: int = 43200
     default_latitude: float = 53.9006
     default_longitude: float = 27.5590

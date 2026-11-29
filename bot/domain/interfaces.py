@@ -70,3 +70,28 @@ class EmailDispatcher(Protocol):
         subject: str,
         body: str,
     ) -> None: ...
+
+
+class EmailRepository(Protocol):
+    async def initialize(self) -> None: ...
+
+    async def save_delivery_result(
+        self,
+        tg_user_id: Optional[int],
+        recipient_email: str,
+        subject: str,
+        body: str,
+        status: str,
+    ) -> int: ...
+
+    async def cancel_expired_emails(self, max_age_hours: int = 48) -> int: ...
+
+    async def get_pending_failed_emails(
+        self,
+        max_age_hours: int = 48,
+        limit: int = 20,
+    ) -> list[tuple[int, str, str, str]]: ...
+
+    async def mark_sent(self, email_id: int) -> None: ...
+
+    async def mark_failed_attempt(self, email_id: int) -> None: ...
