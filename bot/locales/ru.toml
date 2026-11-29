@@ -6,6 +6,11 @@ send_email = "📧 Отправить итог на Email"
 change_email = "✉️ Изменить Email"
 business_project = "🚀 Проект под ваш бизнес"
 cancel = "❌ Отмена"
+budget_s = "до $200"
+budget_m = "$200 - $500"
+budget_l = "$500 - $1 000"
+budget_xl = "$1 000+"
+budget_discuss = "💬 Обсудим"
 time_15m = "15 мин"
 time_30m = "30 мин"
 time_45m = "45 мин"
@@ -43,11 +48,12 @@ email_saved_and_sending = "Email сохранён. Отправляю отчёт
 email_saved_but_send_failed = "Email сохранён, но не удалось отправить письмо."
 ask_lead_description = "Опишите задачу для вашего бизнеса, вставьте текст вакансии или ссылку:"
 empty_lead_description = "Описание не может быть пустым. Попробуйте ещё раз:"
-ask_lead_budget = "Укажите планируемый бюджет или вилку оплаты в USD:"
+ask_lead_budget = "Укажите планируемый бюджет в USD (выберите вариант ниже или введите свою сумму):"
 empty_lead_budget = "Укажите бюджет или оплату в USD:"
 zero_lead_budget = "Бюджет должен быть больше нуля. Укажите сумму в USD:"
+invalid_lead_budget = "Введите сумму цифрами в USD или выберите вариант на кнопках ниже:"
 lead_accepted = """✅ Спасибо! Заявка принята.
-Бюджет: {budget} USD
+Бюджет: {budget}
 Контакт для связи: {contact}"""
 ask_lead_contact = """У вас не задан @username в Telegram и не сохранён Email.
 Укажите контакт для связи (Email или телефон):"""
@@ -71,12 +77,12 @@ duration_minutes = "{minutes} мин"
 
 [emails]
 daily_report_subject = "Отчёт по задачам за {date}"
-lead_subject = "Новая заявка: проект под бизнес (${budget})"
+lead_subject = "Новая заявка: проект под бизнес ({budget})"
 lead_body = """Новая заявка из Telegram-бота WorkTrack
 Дата (UTC): {created_at}
 Telegram ID: {tg_user_id}
 Контакт для связи: {contact}
-Оплата / бюджет (USD): {budget}
+Оплата / бюджет: {budget}
 
 Описание / вакансия / ссылка:
 {description}"""

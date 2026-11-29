@@ -104,3 +104,24 @@ def build_task_title_keyboard(
         resize_keyboard=True,
         one_time_keyboard=True,
     )
+
+
+def build_lead_budget_keyboard(translator: Translator) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton(text=translator.get("buttons.budget_s")),
+                KeyboardButton(text=translator.get("buttons.budget_m")),
+            ],
+            [
+                KeyboardButton(text=translator.get("buttons.budget_l")),
+                KeyboardButton(text=translator.get("buttons.budget_xl")),
+            ],
+            [
+                KeyboardButton(text=translator.get("buttons.budget_discuss")),
+                KeyboardButton(text=translator.get("buttons.cancel")),
+            ],
+        ],
+        resize_keyboard=True,
+        one_time_keyboard=True,
+    )

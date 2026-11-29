@@ -10,6 +10,7 @@ from bot.application.task_tracker_service import TaskTrackerService
 from bot.localization.translator import Translator
 from bot.presentation.keyboards.main_menu import (
     build_cancel_keyboard,
+    build_lead_budget_keyboard,
     build_main_menu_keyboard,
     build_task_duration_keyboard,
     build_task_title_keyboard,
@@ -279,7 +280,7 @@ def build_tracker_router(
         await state.set_state(LeadRequestState.waiting_for_budget)
         await message.answer(
             translator.get("messages.ask_lead_budget"),
-            reply_markup=build_cancel_keyboard(translator),
+            reply_markup=build_lead_budget_keyboard(translator),
         )
 
     async def _finalize_lead_request(
@@ -308,18 +309,38 @@ def build_tracker_router(
 
     @router.message(LeadRequestState.waiting_for_budget)
     async def handle_lead_budget(message: Message, state: FSMContext) -> None:
-        budget_usd = (message.text or "").strip()
-        if not budget_usd:
-            await message.answer(translator.get("messages.empty_lead_budget"))
+        raw_budget = (message.text or "").strip()
+        if not raw_budget:
+            await message.answer(
+                translator.get("messages.empty_lead_budget"),
+                reply_markup=build_lead_budget_keyboard(translator),
+            )
             return
 
-        normalized_budget = budget_usd.replace(",", ".").replace("$", "").strip()
-        try:
-            if float(normalized_budget) <= 0:
-                await message.answer(translator.get("messages.zero_lead_budget"))
+        preset_budgets = {
+            translator.get("buttons.budget_s"),
+            translator.get("buttons.budget_m"),
+            translator.get("buttons.budget_l"),
+            translator.get("buttons.budget_xl"),
+            translator.get("buttons.budget_discuss"),
+        }
+
+        if raw_budget in preset_budgets:
+            budget_usd = raw_budget
+        elif raw_budget.isdigit():
+            if int(raw_budget) <= 0:
+                await message.answer(
+                    translator.get("messages.zero_lead_budget"),
+                    reply_markup=build_lead_budget_keyboard(translator),
+                )
                 return
-        except ValueError:
-            pass
+            budget_usd = f"${raw_budget}"
+        else:
+            await message.answer(
+                translator.get("messages.invalid_lead_budget"),
+                reply_markup=build_lead_budget_keyboard(translator),
+            )
+            return
 
         user = message.from_user
         tg_username = f"@{user.username}" if user and user.username else ""
